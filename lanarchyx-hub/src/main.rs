@@ -14,6 +14,7 @@
 
 mod api;
 mod config;
+mod failsafe;
 mod health;
 mod install;
 mod status;
@@ -93,7 +94,8 @@ fn health_wake(mac: &str) -> Result<(), String> {
 
 fn print_report(config_path: &str) -> Result<(), String> {
     let cfg = Config::load(Path::new(config_path))?;
-    let report = health::report(&cfg, &mut health::CacheSizer::new())?;
+    let note = if cfg.cache_failsafe { failsafe::cache_problem(&cfg).unwrap_or_default() } else { String::new() };
+    let report = health::report(&cfg, &mut health::CacheSizer::new(), &note)?;
     println!("{}", serde_json::to_string_pretty(&report).unwrap());
     Ok(())
 }
@@ -108,6 +110,7 @@ fn run(config_path: &str) -> Result<(), String> {
     let api = Api::new(&cfg);
     let mut st = status::new_status();
     let mut sizer = health::CacheSizer::new();
+    let mut guard = failsafe::Failsafe::new();
     let mut poll_every = DEFAULT_POLL;
     let mut report_every = DEFAULT_REPORT;
     let mut next_report = Instant::now();
@@ -117,9 +120,12 @@ fn run(config_path: &str) -> Result<(), String> {
     log(format!("started {VERSION}, server {}", cfg.api_base));
 
     loop {
+        if let Some(line) = guard.tick(&cfg) {
+            log(line);
+        }
         if Instant::now() >= next_report {
             next_report = Instant::now() + report_every;
-            let outcome = match health::report(&cfg, &mut sizer) {
+            let outcome = match health::report(&cfg, &mut sizer, &guard.note) {
                 Err(e) => Err(format!("hub report not built: {e}")),
                 Ok(r) => match api.hub_report(&r) {
                     Ok(a) => Ok((r, a)),

@@ -28,6 +28,14 @@ pub struct Config {
     pub cache_log: String,
     #[serde(default = "default_hub_key")]
     pub hub_key: String,
+    /// The cache storage's mount point; empty skips the mount check.
+    #[serde(default = "default_cache_mount")]
+    pub cache_mount: String,
+    /// LanCache's DNS container, which the failsafe stops when the cache cannot serve.
+    #[serde(default = "default_dns")]
+    pub dns_container: String,
+    #[serde(default = "default_true")]
+    pub cache_failsafe: bool,
 }
 
 fn default_newt() -> String {
@@ -45,6 +53,15 @@ fn default_cache_log() -> String {
 fn default_hub_key() -> String {
     HUB_KEY.into()
 }
+fn default_cache_mount() -> String {
+    "/srv/lancache".into()
+}
+fn default_dns() -> String {
+    "lancache-dns".into()
+}
+fn default_true() -> bool {
+    true
+}
 
 impl Config {
     pub fn new(api_base: &str, token: &str) -> Config {
@@ -56,6 +73,9 @@ impl Config {
             cache_dir: default_cache_dir(),
             cache_log: default_cache_log(),
             hub_key: default_hub_key(),
+            cache_mount: default_cache_mount(),
+            dns_container: default_dns(),
+            cache_failsafe: true,
         }
     }
 
@@ -139,6 +159,9 @@ mod tests {
         assert_eq!(cfg.token, "wh_abcdefghij");
         assert_eq!(cfg.newt_container, "newt");
         assert_eq!(cfg.cache_dir, "/srv/lancache/cache");
+        assert_eq!(cfg.cache_mount, "/srv/lancache");
+        assert_eq!(cfg.dns_container, "lancache-dns");
+        assert!(cfg.cache_failsafe);
     }
 
     #[test]

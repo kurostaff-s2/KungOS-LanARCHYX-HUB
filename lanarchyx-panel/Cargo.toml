@@ -11,7 +11,7 @@ path = "src/main.rs"
 
 [dependencies]
 eframe = "0.38"
-lanarchyx-common = { version = "0.1.0", path = "../lanarchyx-common" }
+lanarchyx-common = { path = "../lanarchyx-common" }
 serde_json = "1.0.157"
 
 [dev-dependencies]

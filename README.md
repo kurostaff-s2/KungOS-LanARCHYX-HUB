@@ -3,12 +3,14 @@
 Café counter hub. One Linux machine per café, kept out of the Windows iStation
 repo so a hub build can never be offered to the game PCs.
 
-- `lanarchyx-hub` is the background service (built, 0.1.0). It takes over from
-  the Python wake helper: polls KungOS for Turn on commands and sends
+- `lanarchyx-hub` is the background service (0.2.0, running on the first hub,
+  Rebellion Madhapur, since 2026-12-10). It takes over from the Python wake helper: polls KungOS for Turn on commands and sends
   Wake-on-LAN, and every minute reports the hub's LAN address, SSH key, Newt
   and LAN cache health (cache size, disk free, hit rate from the lancache
-  log). Its last state is in `/run/lanarchyx-hub/status.json`.
-- `lanarchyx-panel` is the counter window (built, 0.1.0, egui). It reads the
+  log). Its last state is in `/run/lanarchyx-hub/status.json`. It also guards
+  the LAN cache: when the cache cannot serve, it stops the cache DNS so the
+  café PCs download directly (see "Failsafe" below).
+- `lanarchyx-panel` is the counter window (0.2.0, egui). It reads the
   status file every two seconds: hub address and SSH switch, Newt, the game
   cache (hit rate, size, disk free), the café's PCs with power and hub
   sign-in state, and the last Turn on signals. Its Turn on button sends
@@ -52,5 +54,36 @@ Screenshot tests render the window with wgpu (software Vulkan is enough);
 Other commands: `lanarchyx-hub status` (last state of the running service),
 `sudo lanarchyx-hub report` (the report, not sent), `lanarchyx-hub wake <MAC>`,
 `sudo lanarchyx-hub uninstall [--keep-key]`. Logs: `journalctl -u lanarchyx-hub`.
+
+## LAN cache on the hub
+
+`packaging/lancache/` holds the LanCache setup the hub expects: containers
+`lancache` and `lancache-dns`, cache under `/srv/lancache/{cache,logs}`.
+Copy both files to `/opt/lancache/` (`env.example` as `.env`, set
+`LANCACHE_IP` to the hub and `UPSTREAM_DNS` to the café router), then
+`sudo docker compose up -d`.
+
+The box's own resolver must give up port 53 first:
+`/etc/systemd/resolved.conf.d/no-stub.conf` with `DNSStubListener=no`, and
+`/etc/resolv.conf` linked to `/run/systemd/resolve/resolv.conf`.
+
+Storage on the first hub (Rebellion, rem-mad-2026): the HDD is the LVM
+volume `vg_lancache/data`, with both SATA SSDs as a write-through
+dm-cache in front, XFS, mounted with `nofail` so a dead drive never stops
+the box booting. The empty mount point is `chattr +i`, so with the volume
+missing nothing can write the cache onto the system disk.
+
+### Failsafe (0.2.0)
+
+Every 20 s the hub checks that the cache storage is mounted and writable
+and that `lancache` runs. After two bad checks it stops `lancache-dns`;
+the PCs' first DNS server goes silent and Windows moves to the second, the
+router (set the router's DHCP to hand out the hub first, the router
+second). Downloads then go straight to the internet. After three good
+checks it starts the DNS again, but only if the hub stopped it
+(`/var/lib/lanarchyx-hub/failsafe-dns-stopped`); a DNS stopped by hand
+stays stopped. The state goes out as the cache error: portal Hub tab,
+panel ("Problem"), `lanarchyx-hub status`. Settings: `cache_mount`,
+`dns_container`, `cache_failsafe = false` to turn it off.
 
 Design: `KungOS-iStation/docs/plans/cafe-hub-remote-access.md`.

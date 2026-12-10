@@ -116,6 +116,9 @@ pub fn print() -> Result<(), String> {
         if let Some(f) = r["cache"]["disk_free_bytes"].as_u64() {
             cache += &format!(", {} GB free", f / 1_000_000_000);
         }
+        if let Some(e) = r["cache"]["error"].as_str().filter(|e| !e.is_empty()) {
+            cache += &format!(" ({e})");
+        }
         println!("LAN cache:   {cache}");
         println!("Reported:    {}", ago(st.report_at));
     }

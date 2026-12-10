@@ -58,13 +58,22 @@ pub fn service(status: Result<&Status, &str>, now: u64, pid_alive: impl Fn(u32) 
     Service::Running
 }
 
-/// A part of the hub (Newt, the LAN cache) from the report's `running` field.
+/// A part of the hub (Newt, the LAN cache) from the report's `running` field. Running with
+/// an error (cache storage gone, failsafe on) is a problem, not a green light.
 pub fn part_state(report: Option<&Value>, key: &str) -> (&'static str, Tone) {
-    match report.and_then(|r| r.get(key)).and_then(|p| p.get("running")) {
+    let part = report.and_then(|r| r.get(key));
+    let has_error = part_error(report, key).is_some();
+    match part.and_then(|p| p.get("running")) {
+        Some(Value::Bool(true)) if has_error => ("Problem", Tone::Warn),
         Some(Value::Bool(true)) => ("Running", Tone::Good),
         Some(Value::Bool(false)) => ("Stopped", Tone::Bad),
         _ => ("Not installed", Tone::Quiet),
     }
+}
+
+/// The part's error text from the report, if any.
+pub fn part_error<'a>(report: Option<&'a Value>, key: &str) -> Option<&'a str> {
+    report?.get(key)?.get("error")?.as_str().filter(|e| !e.is_empty())
 }
 
 pub fn bytes(n: u64) -> String {
@@ -155,6 +164,16 @@ mod tests {
         assert_eq!(part_state(Some(&r), "newt").0, "Running");
         assert_eq!(part_state(Some(&r), "cache").0, "Not installed");
         assert_eq!(part_state(None, "newt").0, "Not installed");
+    }
+
+    #[test]
+    fn running_with_an_error_is_a_problem() {
+        let r = serde_json::json!({"cache": {"running": true, "error": "cache storage not mounted at /srv/lancache"}});
+        assert_eq!(part_state(Some(&r), "cache"), ("Problem", Tone::Warn));
+        assert_eq!(part_error(Some(&r), "cache"), Some("cache storage not mounted at /srv/lancache"));
+        let ok = serde_json::json!({"cache": {"running": true, "error": ""}});
+        assert_eq!(part_state(Some(&ok), "cache").0, "Running");
+        assert_eq!(part_error(Some(&ok), "cache"), None);
     }
 
     #[test]

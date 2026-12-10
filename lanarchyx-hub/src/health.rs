@@ -191,7 +191,8 @@ impl CacheSizer {
     }
 }
 
-pub fn report(cfg: &Config, sizer: &mut CacheSizer) -> Result<Value, String> {
+/// `failsafe_note` (from the cache failsafe) replaces the cache error when it says more.
+pub fn report(cfg: &Config, sizer: &mut CacheSizer, failsafe_note: &str) -> Result<Value, String> {
     let lan_ip = lan_ip()?;
     let key = public_key(&cfg.hub_key)?;
 
@@ -210,6 +211,7 @@ pub fn report(cfg: &Config, sizer: &mut CacheSizer) -> Result<Value, String> {
         (Some(true), false) => format!("cache folder {} missing", cfg.cache_dir),
         _ => String::new(),
     };
+    let cache_error = if failsafe_note.is_empty() { cache_error } else { failsafe_note.to_string() };
     let hit_rate = log_tail(&cfg.cache_log, 4 << 20).and_then(|t| hit_rate_from_log(&t));
 
     Ok(json!({

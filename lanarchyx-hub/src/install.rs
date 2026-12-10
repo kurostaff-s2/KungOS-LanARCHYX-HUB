@@ -29,6 +29,7 @@ pub fn unit_text() -> String {
          RestartSec=10\n\
          RuntimeDirectory=lanarchyx-hub\n\
          RuntimeDirectoryMode=0755\n\
+         StateDirectory=lanarchyx-hub\n\
          NoNewPrivileges=yes\n\
          PrivateTmp=yes\n\
          ProtectSystem=full\n\

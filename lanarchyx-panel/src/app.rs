@@ -270,6 +270,9 @@ fn cards(ui: &mut Ui, st: &Status, now: u64) {
             heading(ui, "Game cache");
             let (label, tone) = view::part_state(report, "cache");
             dot_label(ui, label, tone);
+            if let Some(e) = view::part_error(report, "cache").filter(|_| label != "Not installed") {
+                ui.label(RichText::new(e).color(TEXT_DIM).small());
+            }
             if let Some(h) = field(&["cache", "hit_rate"]).and_then(|v| v.as_f64()) {
                 kv(ui, "Served from cache", &format!("{:.0}%", h * 100.0));
             }
