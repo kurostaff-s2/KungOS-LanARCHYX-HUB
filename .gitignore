@@ -17,3 +17,7 @@ logs/
 *.pem
 *.key
 id_*
+
+# egui_kittest output on a failed or changed snapshot
+**/tests/snapshots/*.new.png
+**/tests/snapshots/*.diff.png

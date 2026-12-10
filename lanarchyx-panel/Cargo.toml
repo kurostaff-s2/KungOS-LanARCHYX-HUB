@@ -8,3 +8,11 @@ publish.workspace = true
 [[bin]]
 name = "lanarchyx-panel"
 path = "src/main.rs"
+
+[dependencies]
+eframe = "0.38"
+lanarchyx-common = { version = "0.1.0", path = "../lanarchyx-common" }
+serde_json = "1.0.157"
+
+[dev-dependencies]
+egui_kittest = { version = "0.38", features = ["wgpu", "snapshot", "eframe"] }

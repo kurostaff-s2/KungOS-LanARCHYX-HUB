@@ -8,8 +8,16 @@ repo so a hub build can never be offered to the game PCs.
   Wake-on-LAN, and every minute reports the hub's LAN address, SSH key, Newt
   and LAN cache health (cache size, disk free, hit rate from the lancache
   log). Its last state is in `/run/lanarchyx-hub/status.json`.
-- `lanarchyx-panel` is the counter window. Not built yet: it will show hub
-  status, the PCs on the LAN, and cache stats, reading the status file.
+- `lanarchyx-panel` is the counter window (built, 0.1.0, egui). It reads the
+  status file every two seconds: hub address and SSH switch, Newt, the game
+  cache (hit rate, size, disk free), the café's PCs with power and hub
+  sign-in state, and the last Turn on signals. Its Turn on button sends
+  Wake-on-LAN from the counter straight away; it needs no root and never
+  talks to KungOS itself, so those Turn ons are not logged on the server.
+  The button needs each PC's network card address, which KungOS sends with
+  the hub report from KungOS-dj 2026-12-10 on.
+- `lanarchyx-common` holds the status file format and Wake-on-LAN, shared by
+  both programs.
 
 Server endpoints and portal pages stay in KungOS-dj and KungOS-FE-Team.
 
@@ -29,6 +37,17 @@ Build with `cargo build --release -p lanarchyx-hub`, copy
   points at another server.
 - Settings: `/etc/lanarchyx-hub/config.toml` (root only). Container names,
   cache folder and cache log can be changed there.
+
+The counter window, as the counter user:
+
+    sudo install -m 755 lanarchyx-panel /usr/local/bin/
+    sudo install -m 644 packaging/lanarchyx-panel.desktop /usr/share/applications/
+    cp packaging/lanarchyx-panel.desktop ~/.config/autostart/   # start at sign-in
+
+`lanarchyx-panel --status PATH` reads another status file (for testing).
+Screenshot tests render the window with wgpu (software Vulkan is enough);
+`UPDATE_SNAPSHOTS=1 cargo test -p lanarchyx-panel` rewrites
+`lanarchyx-panel/tests/snapshots`.
 
 Other commands: `lanarchyx-hub status` (last state of the running service),
 `sudo lanarchyx-hub report` (the report, not sent), `lanarchyx-hub wake <MAC>`,

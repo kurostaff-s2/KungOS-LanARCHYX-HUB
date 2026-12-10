@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=LanARCHYX Hub
+Comment=Café hub status and Turn on for the PCs
+Exec=/usr/local/bin/lanarchyx-panel
+Terminal=false
+Categories=Network;Utility;
+StartupWMClass=lanarchyx-panel

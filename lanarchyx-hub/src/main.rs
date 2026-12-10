@@ -17,7 +17,8 @@ mod config;
 mod health;
 mod install;
 mod status;
-mod wol;
+
+use lanarchyx_common::wol;
 
 use std::path::Path;
 use std::process::ExitCode;
@@ -25,6 +26,7 @@ use std::time::{Duration, Instant};
 
 use api::{Api, ApiError};
 use config::{Config, CONFIG_PATH};
+use status::Track;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const DEFAULT_POLL: Duration = Duration::from_secs(3);
@@ -104,7 +106,7 @@ fn log(msg: impl AsRef<str>) {
 fn run(config_path: &str) -> Result<(), String> {
     let cfg = Config::load(Path::new(config_path))?;
     let api = Api::new(&cfg);
-    let mut st = status::Status::new();
+    let mut st = status::new_status();
     let mut sizer = health::CacheSizer::new();
     let mut poll_every = DEFAULT_POLL;
     let mut report_every = DEFAULT_REPORT;

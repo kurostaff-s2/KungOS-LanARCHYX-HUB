@@ -11,6 +11,7 @@ use serde_json::Value;
 use std::time::Duration;
 
 use crate::config::Config;
+pub use lanarchyx_common::status::HubPc;
 
 pub const USER_AGENT: &str = concat!("lanarchyx-hub/", env!("CARGO_PKG_VERSION"));
 
@@ -53,20 +54,6 @@ pub struct PollAnswer {
     pub poll_seconds: Option<u64>,
     #[serde(default)]
     pub commands: Vec<WakeCommand>,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize, Default, PartialEq)]
-pub struct HubPc {
-    #[serde(default)]
-    pub station_code: String,
-    #[serde(default)]
-    pub name: String,
-    #[serde(default)]
-    pub ipv4: Option<String>,
-    #[serde(default)]
-    pub online: Option<bool>,
-    #[serde(default)]
-    pub state: String,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, Default)]

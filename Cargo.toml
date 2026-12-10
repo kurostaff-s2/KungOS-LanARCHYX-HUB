@@ -1,5 +1,5 @@
 [workspace]
-members = ["lanarchyx-hub", "lanarchyx-panel"]
+members = ["lanarchyx-common", "lanarchyx-hub", "lanarchyx-panel"]
 resolver = "2"
 
 [workspace.package]
@@ -7,3 +7,7 @@ version = "0.1.0"
 edition = "2021"
 authors = ["KungOS"]
 publish = false
+
+[profile.release]
+strip = true
+lto = "thin"

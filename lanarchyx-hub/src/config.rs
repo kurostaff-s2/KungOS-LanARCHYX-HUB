@@ -13,8 +13,6 @@ pub const DEFAULT_API_BASE: &str = "https://os.kurocadence.com";
 /// Same place the Python helper keeps its hub key, so moving a café from the Python helper
 /// to this service keeps the key and the PCs need no new one.
 pub const HUB_KEY: &str = "/etc/kungos-hub/id_ed25519";
-/// Status for the counter window and `lanarchyx-hub status` (no token in it).
-pub const STATUS_PATH: &str = "/run/lanarchyx-hub/status.json";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Config {

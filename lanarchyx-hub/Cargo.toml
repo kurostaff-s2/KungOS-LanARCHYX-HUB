@@ -10,6 +10,7 @@ name = "lanarchyx-hub"
 path = "src/main.rs"
 
 [dependencies]
+lanarchyx-common = { path = "../lanarchyx-common" }
 nix = { version = "0.32.0", features = ["net", "fs", "hostname", "user"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
