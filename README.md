@@ -34,7 +34,7 @@ Build with `cargo build --release -p lanarchyx-hub`, copy
   and token, stops and removes it, and keeps its hub key
   (`/etc/kungos-hub/id_ed25519`), so the PCs need no new key.
 - Otherwise it asks for the wake helper token from the portal (PCs page >
-  Hub and Turn on > Add helper). The token is read from stdin, never from
+  Hub and Turn on > Add helper, then Copy token in the window). The token is read from stdin, never from
   the command line. `--new-token` replaces a saved one; `--api-base URL`
   points at another server.
 - Settings: `/etc/lanarchyx-hub/config.toml` (root only). Container names,
