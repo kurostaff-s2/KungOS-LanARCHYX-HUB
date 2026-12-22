@@ -46,7 +46,7 @@ pub fn decide(bad_streak: u32, good_streak: u32, we_stopped: bool, dns_running: 
 }
 
 /// Is `path` a mount point (on another device than its parent)?
-fn is_mount(path: &Path) -> bool {
+pub fn is_mount(path: &Path) -> bool {
     let (Ok(me), Some(parent)) = (fs::metadata(path), path.parent()) else { return false };
     fs::metadata(parent).map(|p| p.dev() != me.dev()).unwrap_or(false)
 }
@@ -95,7 +95,7 @@ fn container(verb: &str, name: &str) -> Result<(), String> {
     Err(format!("{verb} {name}: {last}"))
 }
 
-fn set_marker(on: bool) {
+pub fn set_marker(on: bool) {
     if on {
         if let Some(dir) = Path::new(MARKER).parent() {
             let _ = fs::create_dir_all(dir);
@@ -120,12 +120,13 @@ impl Failsafe {
     }
 
     /// Run a check when one is due. Returns a line for the journal when something changed.
-    pub fn tick(&mut self, cfg: &Config) -> Option<String> {
+    /// `address_problem`: the cache would send PCs to a wrong address, as bad as a dead one.
+    pub fn tick(&mut self, cfg: &Config, address_problem: Option<&str>) -> Option<String> {
         if !cfg.cache_failsafe || Instant::now() < self.next {
             return None;
         }
         self.next = Instant::now() + EVERY;
-        let problem = cache_problem(cfg);
+        let problem = cache_problem(cfg).or_else(|| address_problem.map(str::to_string));
         if problem.is_some() {
             self.bad += 1;
             self.good = 0;

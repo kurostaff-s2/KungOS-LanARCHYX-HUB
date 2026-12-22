@@ -5,7 +5,9 @@
 //! health. With SSH access switched on for the café on the portal, every PC lets this hub's
 //! key in from this hub's address (app 0.2.69+).
 //!
-//!   lanarchyx-hub install [--api-base URL] [--new-token]   (root; token read from stdin)
+//!   lanarchyx-hub install [--api-base URL] [--new-token] [--cache]   (root; token read from stdin)
+//!   lanarchyx-hub cache setup [--on-system-disk]          (root) build the LAN cache
+//!   lanarchyx-hub cache check                             (root) test it
 //!   lanarchyx-hub uninstall [--keep-key]                  (root)
 //!   lanarchyx-hub run [--config PATH]                     (what systemd starts)
 //!   lanarchyx-hub status                                  last state, from the running service
@@ -13,7 +15,9 @@
 //!   lanarchyx-hub report                                  print the report without sending it
 
 mod api;
+mod cache;
 mod config;
+mod dns;
 mod failsafe;
 mod health;
 mod install;
@@ -39,7 +43,9 @@ fn usage() -> &'static str {
     "lanarchyx-hub (LanARCHYX café hub for KungOS)\n\
      \n\
      usage:\n\
-     \x20 sudo lanarchyx-hub install [--api-base URL] [--new-token]\n\
+     \x20 sudo lanarchyx-hub install [--api-base URL] [--new-token] [--cache]\n\
+     \x20 sudo lanarchyx-hub cache setup [--on-system-disk]\n\
+     \x20 sudo lanarchyx-hub cache check\n\
      \x20 sudo lanarchyx-hub uninstall [--keep-key]\n\
      \x20 lanarchyx-hub status\n\
      \x20 sudo lanarchyx-hub report\n\
@@ -63,8 +69,14 @@ fn main() -> ExitCode {
         Some("install") => install::install(install::InstallArgs {
             api_base: value("--api-base"),
             new_token: flag("--new-token"),
+            cache: flag("--cache"),
         }),
         Some("uninstall") => install::uninstall(flag("--keep-key")),
+        Some("cache") => match args.get(1).map(String::as_str) {
+            Some("setup") => cache::setup(&config_path, flag("--on-system-disk")),
+            Some("check") => cache::check(&config_path),
+            _ => Err("use: cache setup, or cache check".into()),
+        },
         Some("run") => run(&config_path),
         Some("status") => status::print(),
         Some("report") => print_report(&config_path),
@@ -110,6 +122,7 @@ fn run(config_path: &str) -> Result<(), String> {
     let api = Api::new(&cfg);
     let mut st = status::new_status();
     let mut sizer = health::CacheSizer::new();
+    let mut addresses = cache::AddressKeeper::new();
     let mut guard = failsafe::Failsafe::new();
     let mut poll_every = DEFAULT_POLL;
     let mut report_every = DEFAULT_REPORT;
@@ -120,7 +133,10 @@ fn run(config_path: &str) -> Result<(), String> {
     log(format!("started {VERSION}, server {}", cfg.api_base));
 
     loop {
-        if let Some(line) = guard.tick(&cfg) {
+        if let Some(line) = addresses.tick(&cfg) {
+            log(line);
+        }
+        if let Some(line) = guard.tick(&cfg, addresses.problem.as_deref()) {
             log(line);
         }
         if Instant::now() >= next_report {

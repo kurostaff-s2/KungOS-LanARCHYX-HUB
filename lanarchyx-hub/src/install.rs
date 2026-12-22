@@ -71,6 +71,8 @@ pub struct InstallArgs {
     /// Read the token from stdin (prompted on a terminal). Never from argv: it would sit in
     /// shell history and the process list.
     pub new_token: bool,
+    /// Set the LAN cache up as well, in the same go.
+    pub cache: bool,
 }
 
 pub fn install(args: InstallArgs) -> Result<(), String> {
@@ -97,6 +99,11 @@ pub fn install(args: InstallArgs) -> Result<(), String> {
                 c.cache_dir = o.cache_dir;
                 c.cache_log = o.cache_log;
                 c.hub_key = o.hub_key;
+                c.cache_mount = o.cache_mount;
+                c.dns_container = o.dns_container;
+                c.cache_failsafe = o.cache_failsafe;
+                c.cache_setup_dir = o.cache_setup_dir;
+                c.cache_auto_address = o.cache_auto_address;
             }
             c
         }
@@ -140,6 +147,12 @@ pub fn install(args: InstallArgs) -> Result<(), String> {
     println!("Hub key fingerprint: {}", fingerprint(&cfg.hub_key).unwrap_or_else(|| "(ssh-keygen -lf could not read it)".into()));
     println!("An admin can now switch SSH access on for this café on the portal (PCs > Hub and Turn on).");
     println!("Then, from here: sudo ssh -i {} <Windows admin user>@<PC address>", cfg.hub_key);
+    if args.cache {
+        println!("\nLAN cache:");
+        crate::cache::setup(CONFIG_PATH, false)?;
+    } else if !Path::new(&cfg.cache_setup_dir).join(".env").exists() {
+        println!("LAN cache: not set up. With the cache drive mounted at {}: sudo lanarchyx-hub cache setup", cfg.cache_mount);
+    }
     Ok(())
 }
 

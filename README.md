@@ -3,8 +3,8 @@
 Café counter hub. One Linux machine per café, kept out of the Windows iStation
 repo so a hub build can never be offered to the game PCs.
 
-- `lanarchyx-hub` is the background service (0.2.0, running on the first hub,
-  Rebellion Madhapur, since 2026-12-10). It takes over from the Python wake helper: polls KungOS for Turn on commands and sends
+- `lanarchyx-hub` is the background service (0.3.0; the first hub, Rebellion
+  Madhapur, runs 0.2.0 since 2026-12-10). It takes over from the Python wake helper: polls KungOS for Turn on commands and sends
   Wake-on-LAN, and every minute reports the hub's LAN address, SSH key, Newt
   and LAN cache health (cache size, disk free, hit rate from the lancache
   log). Its last state is in `/run/lanarchyx-hub/status.json`. It also guards
@@ -57,15 +57,33 @@ Other commands: `lanarchyx-hub status` (last state of the running service),
 
 ## LAN cache on the hub
 
-`packaging/lancache/` holds the LanCache setup the hub expects: containers
-`lancache` and `lancache-dns`, cache under `/srv/lancache/{cache,logs}`.
-Copy both files to `/opt/lancache/` (`env.example` as `.env`, set
-`LANCACHE_IP` to the hub and `UPSTREAM_DNS` to the café router), then
-`sudo docker compose up -d`.
+New café: format the cache drive, mount it at `/srv/lancache` (in `/etc/fstab`
+with `nofail`), then
 
-The box's own resolver must give up port 53 first:
-`/etc/systemd/resolved.conf.d/no-stub.conf` with `DNSStubListener=no`, and
-`/etc/resolv.conf` linked to `/run/systemd/resolve/resolv.conf`.
+    sudo ./lanarchyx-hub install --cache     # hub and cache in one go
+    sudo lanarchyx-hub cache setup           # or the cache later
+    sudo lanarchyx-hub cache check           # test it, any time
+
+`cache setup` installs Docker if missing (Ubuntu/Debian), frees port 53 from
+systemd-resolved, works out the hub's address, the router and the cache size,
+writes `/opt/lancache/{docker-compose.yml,.env}`, starts the containers
+`lancache` and `lancache-dns` and tests them. It never formats or mounts a
+drive; `--on-system-disk` keeps the cache on the system disk instead. Run again
+on a hub that has the cache, it keeps the settings and corrects the addresses.
+
+Then on the café router, which the hub cannot change: reserve the hub's
+address, and hand out DNS 1 = the hub, DNS 2 = the router. `cache check` says
+whether that is done.
+
+### Addresses (0.3.0)
+
+Every 20 s the hub compares the running containers' `LANCACHE_IP` with its own
+address and asks `UPSTREAM_DNS` for a name. A wrong hub address, or an upstream
+that does not answer while the router (or a DNS server the router's DHCP gave)
+does, is corrected in `.env` after three equal checks and the containers are
+made again. While the hub address is wrong, the failsafe keeps the cache DNS
+stopped. An upstream that works is left alone, also when it is not the router.
+`cache_auto_address = false` turns this off; `cache_setup_dir` is the folder.
 
 Storage on the first hub (Rebellion, rem-mad-2026): the HDD is the LVM
 volume `vg_lancache/data`, with both SATA SSDs as a write-through
@@ -75,8 +93,8 @@ missing nothing can write the cache onto the system disk.
 
 ### Failsafe (0.2.0)
 
-Every 20 s the hub checks that the cache storage is mounted and writable
-and that `lancache` runs. After two bad checks it stops `lancache-dns`;
+Every 20 s the hub checks that the cache storage is mounted and writable,
+that `lancache` runs and that the cache is set up for this hub's address. After two bad checks it stops `lancache-dns`;
 the PCs' first DNS server goes silent and Windows moves to the second, the
 router (set the router's DHCP to hand out the hub first, the router
 second). Downloads then go straight to the internet. After three good

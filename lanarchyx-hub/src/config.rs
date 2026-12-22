@@ -36,6 +36,12 @@ pub struct Config {
     pub dns_container: String,
     #[serde(default = "default_true")]
     pub cache_failsafe: bool,
+    /// LanCache's folder: docker-compose.yml and .env.
+    #[serde(default = "default_setup_dir")]
+    pub cache_setup_dir: String,
+    /// Correct LanCache's addresses when this box's network changes.
+    #[serde(default = "default_true")]
+    pub cache_auto_address: bool,
 }
 
 fn default_newt() -> String {
@@ -59,6 +65,9 @@ fn default_cache_mount() -> String {
 fn default_dns() -> String {
     "lancache-dns".into()
 }
+fn default_setup_dir() -> String {
+    "/opt/lancache".into()
+}
 fn default_true() -> bool {
     true
 }
@@ -76,6 +85,8 @@ impl Config {
             cache_mount: default_cache_mount(),
             dns_container: default_dns(),
             cache_failsafe: true,
+            cache_setup_dir: default_setup_dir(),
+            cache_auto_address: true,
         }
     }
 
@@ -162,6 +173,8 @@ mod tests {
         assert_eq!(cfg.cache_mount, "/srv/lancache");
         assert_eq!(cfg.dns_container, "lancache-dns");
         assert!(cfg.cache_failsafe);
+        assert_eq!(cfg.cache_setup_dir, "/opt/lancache");
+        assert!(cfg.cache_auto_address);
     }
 
     #[test]
