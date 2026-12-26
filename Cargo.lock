@@ -1821,7 +1821,7 @@ dependencies = [
 
 [[package]]
 name = "lanarchyx-common"
-version = "0.6.1"
+version = "0.6.2"
 dependencies = [
  "nix",
  "serde",
@@ -1830,7 +1830,7 @@ dependencies = [
 
 [[package]]
 name = "lanarchyx-hub"
-version = "0.6.1"
+version = "0.6.2"
 dependencies = [
  "lanarchyx-common",
  "nix",
@@ -1843,7 +1843,7 @@ dependencies = [
 
 [[package]]
 name = "lanarchyx-panel"
-version = "0.6.1"
+version = "0.6.2"
 dependencies = [
  "eframe",
  "egui_kittest",

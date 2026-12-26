@@ -12,6 +12,7 @@ use lanarchyx_common::panel::Ask;
 use serde_json::Value;
 use std::path::PathBuf;
 use std::sync::mpsc::{channel, Receiver};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -66,7 +67,8 @@ pub struct PanelApp {
     pc_test: Option<(String, Vec<(String, Tone)>)>,
     clock: Box<dyn Fn() -> u64>,
     pid_alive: Box<dyn Fn(u32) -> bool>,
-    own_file: Option<crate::renew::OwnFile>,
+    /// For `renew.rs`: something is going on in the window.
+    busy: Arc<AtomicBool>,
 }
 
 pub fn pid_alive(pid: u32) -> bool {
@@ -89,19 +91,12 @@ impl PanelApp {
             pc_test: None,
             clock: Box::new(now),
             pid_alive: Box::new(pid_alive),
-            own_file: None,
+            busy: Default::default(),
         }
     }
 
-    /// Open again when the hub's update has put a new counter window in place.
-    pub fn renew_from(mut self, own_file: Option<crate::renew::OwnFile>) -> PanelApp {
-        self.own_file = own_file;
-        self
-    }
-
-    /// Not in the middle of something: a PIN being typed, a test running.
-    fn idle(&self) -> bool {
-        self.jobs.is_empty() && self.ssh_form.is_none()
+    pub fn busy(&self) -> Arc<AtomicBool> {
+        self.busy.clone()
     }
 
     /// For tests and screenshots: a fixed clock and every process alive.
@@ -116,10 +111,6 @@ impl PanelApp {
         if self.loaded_at.is_none_or(|t| t.elapsed() >= RELOAD_EVERY) {
             self.status = Status::load(&self.status_path);
             self.loaded_at = Some(Instant::now());
-            // Only once the new hub service runs: an update that fails puts the old window back.
-            if let (Some(f), Ok(st), true) = (&self.own_file, &self.status, self.idle()) {
-                f.renew_if_replaced(&st.version);
-            }
         }
     }
 
@@ -564,6 +555,8 @@ impl PanelApp {
 impl eframe::App for PanelApp {
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         self.draw(ui);
+        // A PIN being typed or a test running: not the moment to open again.
+        self.busy.store(!self.jobs.is_empty() || self.ssh_form.is_some(), Ordering::Relaxed);
         ui.ctx().request_repaint_after(Duration::from_secs(1));
     }
 }

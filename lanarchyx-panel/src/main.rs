@@ -45,11 +45,15 @@ fn main() -> eframe::Result {
         options,
         Box::new(move |cc| {
             app::apply_look(&cc.egui_ctx);
-            Ok(Box::new(app::PanelApp::new(
-                status_path,
+            let app = app::PanelApp::new(
+                status_path.clone(),
                 Box::new(wol::send),
                 Arc::new(|what| panel::ask(Path::new(panel::SOCKET_PATH), &what)),
-            ).renew_from(own_file)))
+            );
+            if let Some(f) = own_file {
+                f.watch(status_path, app.busy());
+            }
+            Ok(Box::new(app))
         }),
     )
 }
