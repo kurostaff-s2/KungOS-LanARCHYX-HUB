@@ -121,6 +121,10 @@ pub fn print() -> Result<(), String> {
         }
         println!("LAN cache:   {cache}");
         println!("Reported:    {}", ago(st.report_at));
+        if let Some(state) = r["update"]["state"].as_str() {
+            let error = r["update"]["error"].as_str().unwrap_or("");
+            println!("Update:      {} {state}{}{error}", r["update"]["version"].as_str().unwrap_or("?"), if error.is_empty() { "" } else { ": " });
+        }
     }
     if !st.pcs.is_empty() {
         println!("\nPCs ({}):", st.pcs.len());

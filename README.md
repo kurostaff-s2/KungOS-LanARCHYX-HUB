@@ -3,14 +3,13 @@
 Café counter hub. One Linux machine per café, kept out of the Windows iStation
 repo so a hub build can never be offered to the game PCs.
 
-- `lanarchyx-hub` is the background service (0.5.0; the first hub, Rebellion
-  Madhapur, runs 0.3.0). It takes over from the Python wake helper: polls KungOS for Turn on commands and sends
+- `lanarchyx-hub` is the background service. It takes over from the Python wake helper: polls KungOS for Turn on commands and sends
   Wake-on-LAN, and every minute reports the hub's LAN address, SSH key, Newt
   and LAN cache health (cache size, disk free, hit rate from the lancache
   log). Its last state is in `/run/lanarchyx-hub/status.json`. It also guards
   the LAN cache: when the cache cannot serve, it stops the cache DNS so the
   café PCs download directly (see "Failsafe" below).
-- `lanarchyx-panel` is the counter window (0.5.0, egui). It reads the
+- `lanarchyx-panel` is the counter window (egui). It reads the
   status file every two seconds: hub address and SSH switch, Newt, the game
   cache (hit rate, size, disk free), the café's PCs, what is wrong with the
   network, and the last Power on signals. Its Power on button sends
@@ -55,6 +54,26 @@ Screenshot tests render the window with wgpu (software Vulkan is enough);
 Other commands: `lanarchyx-hub status` (last state of the running service),
 `sudo lanarchyx-hub report` (the report, not sent), `lanarchyx-hub wake <MAC>`,
 `sudo lanarchyx-hub uninstall [--keep-key]`. Logs: `journalctl -u lanarchyx-hub`.
+
+## Updates (0.6.0)
+
+A hub installs new versions itself; 0.5.0 and older need `install` by hand once more.
+
+1. Raise the version in `Cargo.toml`, commit, push to `main`.
+2. On the dev VM: `packaging/release.py`. It tests, builds, signs one package and uploads it to KungOS as a test build.
+   `--no-upload` stops before the upload.
+3. An admin promotes it on the portal: Apps > Releases > KungOS Cafe Hub.
+4. Each hub installs it between 06:00 and 09:00, or at once with Install now (PCs page > Hub and Turn on).
+
+The hub checks the signature against the key in `package.rs`, keeps the old programs in
+`/var/lib/lanarchyx-hub/update/previous`, and goes back to them when KungOS does not answer the new version within
+5 minutes (`update.rs`). The portal and `lanarchyx-hub status` say how it went. A version that failed is tried once
+more the next day, then only when asked. Going back to an older version on the portal does nothing on a hub that has
+the newer one: release a higher version instead.
+
+The signing key is `~/.config/kuro/cafe-hub-signing.pem` and the upload key `~/.config/kuro/cafe-hub-publish.key`, both
+on the dev VM only. Without the signing key, hubs need a version with a new key installed by hand.
+Log on the hub: `journalctl -u lanarchyx-hub -u lanarchyx-hub-update`.
 
 ## Network checks, tests and SSH to one PC (0.4.0)
 

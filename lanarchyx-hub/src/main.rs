@@ -25,10 +25,12 @@ mod health;
 mod install;
 mod lantest;
 mod netwatch;
+mod package;
 mod panel;
 mod rawnet;
 mod speed;
 mod status;
+mod update;
 
 use lanarchyx_common::wol;
 
@@ -87,6 +89,13 @@ fn main() -> ExitCode {
             _ => Err("use: cache setup, or cache check".into()),
         },
         Some("run") => run(&config_path),
+        // For the update service and packaging/release.py, not for people.
+        Some("apply-update") => update::apply(),
+        Some("write-units") => install::write_units(),
+        Some("check-package") => match args.get(1) {
+            Some(path) => package::check_file(path),
+            None => Err("check-package needs a file".into()),
+        },
         Some("status") => status::print(),
         Some("report") => print_report(&config_path),
         Some("network") => netwatch::print_once(),
@@ -140,6 +149,7 @@ fn run(config_path: &str) -> Result<(), String> {
     let mut next_report = Instant::now();
     let mut last_summary = String::new();
     let mut last_report_error = String::new();
+    let updater = update::Updater::new();
     let watch = netwatch::Watch::start();
     lantest::start();
     panel::start(api.clone(), watch.clone());
@@ -168,6 +178,9 @@ fn run(config_path: &str) -> Result<(), String> {
                 Err(e) => Err(format!("hub report not built: {e}")),
                 Ok(mut r) => {
                     r["network"] = serde_json::to_value(&st.network).unwrap_or_default();
+                    if let Some(o) = updater.outcome() {
+                        r["update"] = serde_json::to_value(&o).unwrap_or_default();
+                    }
                     api.hub_report(&r).map(|a| (r, a)).map_err(|e| format!("hub report failed: {e}"))
                 }
             };
@@ -184,6 +197,7 @@ fn run(config_path: &str) -> Result<(), String> {
                     last_report_error.clear();
                     watch.set_pcs(&answer.pcs);
                     watch.set_lines(&answer.line_issues);
+                    updater.consider(&api, answer.update.as_ref());
                     st.reported(report, answer);
                 }
                 Err(msg) => {

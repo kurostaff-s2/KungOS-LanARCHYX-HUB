@@ -7,6 +7,7 @@
 //! PC go through the hub service (its panel.sock). Needs no root.
 
 mod app;
+mod renew;
 mod view;
 
 use lanarchyx_common::{panel, status::STATUS_PATH, wol};
@@ -30,6 +31,7 @@ fn main() -> eframe::Result {
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(STATUS_PATH));
 
+    let own_file = renew::OwnFile::now();
     let options = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default()
             .with_title("LanARCHYX Hub")
@@ -47,7 +49,7 @@ fn main() -> eframe::Result {
                 status_path,
                 Box::new(wol::send),
                 Arc::new(|what| panel::ask(Path::new(panel::SOCKET_PATH), &what)),
-            )))
+            ).renew_from(own_file)))
         }),
     )
 }

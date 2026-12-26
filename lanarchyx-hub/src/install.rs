@@ -10,7 +10,8 @@ use crate::config::{self, Config, CONFIG_PATH, HUB_KEY};
 
 pub const BIN_PATH: &str = "/usr/local/bin/lanarchyx-hub";
 pub const UNIT_PATH: &str = "/etc/systemd/system/lanarchyx-hub.service";
-const UNIT_NAME: &str = "lanarchyx-hub";
+const UPDATE_UNIT_PATH: &str = "/etc/systemd/system/lanarchyx-hub-update.service";
+pub const UNIT_NAME: &str = "lanarchyx-hub";
 
 const PY_HOME: &str = "/opt/kungos-wake-helper";
 const PY_SCRIPT: &str = "/opt/kungos-wake-helper/kungos_wake_helper.py";
@@ -46,6 +47,16 @@ fn systemctl(args: &[&str], must: bool) -> Result<(), String> {
         return Err(format!("systemctl {} failed", args.join(" ")));
     }
     Ok(())
+}
+
+/// The service files of this version, also after an update (`update.rs`).
+pub fn write_units() -> Result<(), String> {
+    require_root()?;
+    for (path, text) in [(UNIT_PATH, unit_text()), (UPDATE_UNIT_PATH, crate::update::unit_text())] {
+        fs::write(path, text).map_err(|e| format!("{path}: {e}"))?;
+    }
+    systemctl(&["daemon-reload"], true)?;
+    systemctl(&["enable", UNIT_NAME, crate::update::UNIT_NAME], true)
 }
 
 fn require_root() -> Result<(), String> {
@@ -139,9 +150,7 @@ pub fn install(args: InstallArgs) -> Result<(), String> {
     }
 
     open_test_port();
-    fs::write(UNIT_PATH, unit_text()).map_err(|e| format!("{UNIT_PATH}: {e}"))?;
-    systemctl(&["daemon-reload"], true)?;
-    systemctl(&["enable", UNIT_NAME], true)?;
+    write_units()?;
     systemctl(&["restart", UNIT_NAME], true)?;
 
     println!("lanarchyx-hub is installed and running; the portal shows the hub within a minute.");
@@ -190,8 +199,9 @@ pub fn fingerprint(key: &str) -> Option<String> {
 
 pub fn uninstall(keep_key: bool) -> Result<(), String> {
     require_root()?;
-    systemctl(&["disable", "--now", UNIT_NAME], false)?;
-    for path in [UNIT_PATH, BIN_PATH] {
+    systemctl(&["disable", "--now", UNIT_NAME, crate::update::UNIT_NAME], false)?;
+    fs::remove_dir_all(crate::update::DIR).ok();
+    for path in [UNIT_PATH, UPDATE_UNIT_PATH, BIN_PATH] {
         if Path::new(path).exists() {
             fs::remove_file(path).map_err(|e| format!("{path}: {e}"))?;
         }

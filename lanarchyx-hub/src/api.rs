@@ -4,6 +4,7 @@
 //!   GET  /api/v1/cafe/wake-helper/poll?version=        Turn on commands waiting at the café
 //!   POST /api/v1/cafe/wake-helper/commands/<id>/sent   {status, error?}
 //!   POST /api/v1/cafe/wake-helper/hub                  the minute report
+//!   GET  /api/v1/cafe/wake-helper/update/<version>     a newer build of this hub (update.rs)
 //!   GET  /api/v1/cafe/wake-helper/admins               who may switch SSH from the counter window
 //!   POST /api/v1/cafe/wake-helper/pc-ssh               SSH to one PC, with an admin's staff PIN
 //!   POST /api/v1/cafe/wake-helper/net-test             one PC tests its network; GET .../<id> answers
@@ -80,6 +81,9 @@ pub struct HubAnswer {
     /// before 2026-12-27 leave it out.
     #[serde(default)]
     pub line_issues: Vec<Issue>,
+    /// A newer build of this program (`update.rs`). Servers before 2026-12-27 leave it out.
+    #[serde(default)]
+    pub update: Option<crate::update::Offer>,
 }
 
 #[derive(Clone)]
@@ -158,6 +162,25 @@ impl Api {
 
     pub fn net_test(&self, id: i64) -> Result<Value, ApiError> {
         self.call("GET", &format!("/api/v1/cafe/wake-helper/net-test/{id}"), None)
+    }
+
+    /// The promoted build, as it comes in. Its own, longer time limit: the package is tens of MB.
+    pub fn update_file(&self, version: &str) -> Result<Box<dyn std::io::Read + Send + Sync>, ApiError> {
+        let agent = ureq::AgentBuilder::new()
+            .timeout_connect(Duration::from_secs(20))
+            .timeout(Duration::from_secs(900))
+            .user_agent(USER_AGENT)
+            .build();
+        match agent
+            .get(&format!("{}/api/v1/cafe/wake-helper/update/{version}", self.base))
+            .set("X-Wake-Helper-Token", &self.token)
+            .call()
+        {
+            Ok(r) => Ok(r.into_reader()),
+            Err(ureq::Error::Status(401, _)) => Err(ApiError::Unauthorized),
+            Err(ureq::Error::Status(code, _)) => Err(ApiError::Http(code, String::new())),
+            Err(ureq::Error::Transport(t)) => Err(ApiError::Transport(t.to_string())),
+        }
     }
 
     pub fn hub_report(&self, report: &Value) -> Result<HubAnswer, ApiError> {
