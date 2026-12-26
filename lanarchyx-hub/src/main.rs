@@ -183,6 +183,7 @@ fn run(config_path: &str) -> Result<(), String> {
                     }
                     last_report_error.clear();
                     watch.set_pcs(&answer.pcs);
+                    watch.set_lines(&answer.line_issues);
                     st.reported(report, answer);
                 }
                 Err(msg) => {
@@ -191,6 +192,8 @@ fn run(config_path: &str) -> Result<(), String> {
                         last_report_error = msg.clone();
                     }
                     st.error(msg);
+                    // Without KungOS nobody knows how the lines are now.
+                    watch.set_lines(&[]);
                 }
             }
             st.save();

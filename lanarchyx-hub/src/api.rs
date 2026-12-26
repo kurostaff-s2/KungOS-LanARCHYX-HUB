@@ -13,6 +13,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::time::Duration;
 
+use lanarchyx_common::net::Issue;
+
 use crate::config::Config;
 pub use lanarchyx_common::status::HubPc;
 
@@ -73,6 +75,11 @@ pub struct HubAnswer {
     pub report_seconds: Option<u64>,
     #[serde(default)]
     pub pcs: Vec<HubPc>,
+    /// Packet loss on the café's internet lines as KungOS reads it from the firewall. The hub's own
+    /// internet can go out on another line than the PCs', so it cannot see this itself. Servers
+    /// before 2026-12-27 leave it out.
+    #[serde(default)]
+    pub line_issues: Vec<Issue>,
 }
 
 #[derive(Clone)]
@@ -174,6 +181,16 @@ fn error_message(v: &Value) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_line_alerts_and_an_older_server_without_them() {
+        let a: HubAnswer = serde_json::from_value(serde_json::json!({"line_issues": [{
+            "code": "line_act", "level": "warn", "text": "The ACT internet line loses 4% of packets.",
+            "station_code": "", "since": 1798298003}]})).unwrap();
+        assert_eq!((a.line_issues[0].code.as_str(), a.line_issues[0].since), ("line_act", 1798298003));
+        let old: HubAnswer = serde_json::from_value(serde_json::json!({"cafe_code": "DNMH001"})).unwrap();
+        assert!(old.line_issues.is_empty());
+    }
 
     #[test]
     fn reads_a_poll_answer() {

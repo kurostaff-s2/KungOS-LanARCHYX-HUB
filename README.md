@@ -3,14 +3,14 @@
 Café counter hub. One Linux machine per café, kept out of the Windows iStation
 repo so a hub build can never be offered to the game PCs.
 
-- `lanarchyx-hub` is the background service (0.4.0; the first hub, Rebellion
+- `lanarchyx-hub` is the background service (0.5.0; the first hub, Rebellion
   Madhapur, runs 0.3.0). It takes over from the Python wake helper: polls KungOS for Turn on commands and sends
   Wake-on-LAN, and every minute reports the hub's LAN address, SSH key, Newt
   and LAN cache health (cache size, disk free, hit rate from the lancache
   log). Its last state is in `/run/lanarchyx-hub/status.json`. It also guards
   the LAN cache: when the cache cannot serve, it stops the cache DNS so the
   café PCs download directly (see "Failsafe" below).
-- `lanarchyx-panel` is the counter window (0.4.0, egui). It reads the
+- `lanarchyx-panel` is the counter window (0.5.0, egui). It reads the
   status file every two seconds: hub address and SSH switch, Newt, the game
   cache (hit rate, size, disk free), the café's PCs, what is wrong with the
   network, and the last Power on signals. Its Power on button sends
@@ -63,6 +63,9 @@ Other commands: `lanarchyx-hub status` (last state of the running service),
   machines on one address; a PC that is on the network but not reaching KungOS (after 5 min). From
   KungOS: a PC with two cables on the café network. They only look, and change nothing. Shown in the
   window, on the portal's Hub tab and in the journal; `sudo lanarchyx-hub network` runs them once.
+- **Internet lines** (0.5.0): packet loss on ACT, Airtel and Excitel, as KungOS reads it from the firewall, comes
+  with the answer to the minute report and is listed with the checks. The hub cannot measure this: its own traffic
+  goes out on one line only. Limits and email addresses: portal, PCs page > Hub and Turn on.
 - **Speed test**: `lanarchyx-hub speedtest`, or the window. About 15 s, uses the whole line.
 - **PC test**: the PC (iStation 0.2.78) measures its way to port 7780 on the hub and the internet.
   `install` opens that port in ufw for the café's /24 only; the service refuses other networks too.

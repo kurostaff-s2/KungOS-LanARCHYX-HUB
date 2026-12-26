@@ -214,6 +214,13 @@ impl Memory {
     }
 }
 
+/// The hub's own checks and the internet line alerts from KungOS, worst first.
+fn with_lines(mut n: Network, lines: &[Issue]) -> Network {
+    n.issues.extend_from_slice(lines);
+    n.issues.sort_by_key(|i| i.level);
+    n
+}
+
 /// Lines for the journal: what is new and what is over.
 pub fn changes(before: &[Issue], after: &[Issue]) -> Vec<String> {
     let same = |a: &Issue, b: &Issue| a.code == b.code && a.station_code == b.station_code;
@@ -303,6 +310,8 @@ impl Looker {
 pub struct Watch {
     network: Mutex<Network>,
     pcs: Mutex<Vec<HubPc>>,
+    /// From KungOS with each report's answer (codes `line_*`).
+    lines: Mutex<Vec<Issue>>,
     looker: Mutex<Looker>,
     report_now: AtomicBool,
 }
@@ -316,6 +325,7 @@ impl Watch {
         let w = Arc::new(Watch {
             network: Default::default(),
             pcs: Default::default(),
+            lines: Default::default(),
             looker: Default::default(),
             report_now: AtomicBool::new(false),
         });
@@ -346,7 +356,11 @@ impl Watch {
     }
 
     pub fn network(&self) -> Network {
-        lock(&self.network).clone()
+        with_lines(lock(&self.network).clone(), &lock(&self.lines))
+    }
+
+    pub fn set_lines(&self, lines: &[Issue]) {
+        *lock(&self.lines) = lines.to_vec();
     }
 
     pub fn set_pcs(&self, pcs: &[HubPc]) {
@@ -394,6 +408,15 @@ mod tests {
 
     fn ip(s: &str) -> Ipv4Addr {
         s.parse().unwrap()
+    }
+
+    #[test]
+    fn line_alerts_from_kungos_join_the_hubs_own() {
+        let issue = |code: &str, level| Issue { code: code.into(), level, text: code.into(), ..Default::default() };
+        let n = Network { issues: vec![issue("link_slow", Level::Warn)], ..Default::default() };
+        let codes = |n: Network| n.issues.into_iter().map(|i| i.code).collect::<Vec<_>>();
+        assert_eq!(codes(with_lines(n.clone(), &[issue("line_act", Level::Bad)])), ["line_act", "link_slow"]);
+        assert_eq!(codes(with_lines(n, &[])), ["link_slow"]);
     }
 
     fn good() -> Facts {
