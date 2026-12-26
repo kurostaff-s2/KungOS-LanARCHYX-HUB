@@ -4,6 +4,9 @@
 //!   GET  /api/v1/cafe/wake-helper/poll?version=        Turn on commands waiting at the café
 //!   POST /api/v1/cafe/wake-helper/commands/<id>/sent   {status, error?}
 //!   POST /api/v1/cafe/wake-helper/hub                  the minute report
+//!   GET  /api/v1/cafe/wake-helper/admins               who may switch SSH from the counter window
+//!   POST /api/v1/cafe/wake-helper/pc-ssh               SSH to one PC, with an admin's staff PIN
+//!   POST /api/v1/cafe/wake-helper/net-test             one PC tests its network; GET .../<id> answers
 //! Answers come in the envelope {status, data, meta}.
 
 use serde::{Deserialize, Serialize};
@@ -72,6 +75,7 @@ pub struct HubAnswer {
     pub pcs: Vec<HubPc>,
 }
 
+#[derive(Clone)]
 pub struct Api {
     base: String,
     token: String,
@@ -127,6 +131,26 @@ impl Api {
         };
         self.call("POST", &format!("/api/v1/cafe/wake-helper/commands/{id}/sent"), Some(&body))
             .map(|_| ())
+    }
+
+    pub fn admins(&self) -> Result<Value, ApiError> {
+        self.call("GET", "/api/v1/cafe/wake-helper/admins", None)
+    }
+
+    pub fn pc_ssh(&self, station_code: &str, enable: bool, admin: &str, pin: &str) -> Result<Value, ApiError> {
+        let body = serde_json::json!({
+            "station_code": station_code, "enable": enable, "admin_identity_id": admin, "pin": pin,
+        });
+        self.call("POST", "/api/v1/cafe/wake-helper/pc-ssh", Some(&body))
+    }
+
+    pub fn start_net_test(&self, station_code: &str) -> Result<Value, ApiError> {
+        let body = serde_json::json!({ "station_code": station_code });
+        self.call("POST", "/api/v1/cafe/wake-helper/net-test", Some(&body))
+    }
+
+    pub fn net_test(&self, id: i64) -> Result<Value, ApiError> {
+        self.call("GET", &format!("/api/v1/cafe/wake-helper/net-test/{id}"), None)
     }
 
     pub fn hub_report(&self, report: &Value) -> Result<HubAnswer, ApiError> {

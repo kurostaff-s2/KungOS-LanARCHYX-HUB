@@ -3,19 +3,20 @@
 Café counter hub. One Linux machine per café, kept out of the Windows iStation
 repo so a hub build can never be offered to the game PCs.
 
-- `lanarchyx-hub` is the background service (0.3.0; the first hub, Rebellion
-  Madhapur, runs 0.2.0 since 2026-12-10). It takes over from the Python wake helper: polls KungOS for Turn on commands and sends
+- `lanarchyx-hub` is the background service (0.4.0; the first hub, Rebellion
+  Madhapur, runs 0.3.0). It takes over from the Python wake helper: polls KungOS for Turn on commands and sends
   Wake-on-LAN, and every minute reports the hub's LAN address, SSH key, Newt
   and LAN cache health (cache size, disk free, hit rate from the lancache
   log). Its last state is in `/run/lanarchyx-hub/status.json`. It also guards
   the LAN cache: when the cache cannot serve, it stops the cache DNS so the
   café PCs download directly (see "Failsafe" below).
-- `lanarchyx-panel` is the counter window (0.2.0, egui). It reads the
+- `lanarchyx-panel` is the counter window (0.4.0, egui). It reads the
   status file every two seconds: hub address and SSH switch, Newt, the game
-  cache (hit rate, size, disk free), the café's PCs with power and hub
-  sign-in state, and the last Turn on signals. Its Turn on button sends
+  cache (hit rate, size, disk free), the café's PCs, what is wrong with the
+  network, and the last Power on signals. Its Power on button sends
   Wake-on-LAN from the counter straight away; it needs no root and never
-  talks to KungOS itself, so those Turn ons are not logged on the server.
+  talks to KungOS itself, so those are not logged on the server.
+  Advanced settings (off at every start) shows SSH and a network test per PC.
   The button needs each PC's network card address, which KungOS sends with
   the hub report from KungOS-dj 2026-12-10 on.
 - `lanarchyx-common` holds the status file format and Wake-on-LAN, shared by
@@ -54,6 +55,20 @@ Screenshot tests render the window with wgpu (software Vulkan is enough);
 Other commands: `lanarchyx-hub status` (last state of the running service),
 `sudo lanarchyx-hub report` (the report, not sent), `lanarchyx-hub wake <MAC>`,
 `sudo lanarchyx-hub uninstall [--keep-key]`. Logs: `journalctl -u lanarchyx-hub`.
+
+## Network checks, tests and SSH to one PC (0.4.0)
+
+- **Checks**, every 30 s (`netwatch.rs`): the hub's cable, router, internet, DNS; a cable loop
+  (one broadcast frame that comes back); a second router handing out addresses (every 5 min); two
+  machines on one address; a PC that is on the network but not reaching KungOS (after 5 min). From
+  KungOS: a PC with two cables on the café network. They only look, and change nothing. Shown in the
+  window, on the portal's Hub tab and in the journal; `sudo lanarchyx-hub network` runs them once.
+- **Speed test**: `lanarchyx-hub speedtest`, or the window. About 15 s, uses the whole line.
+- **PC test**: the PC (iStation 0.2.78) measures its way to port 7780 on the hub and the internet.
+  `install` opens that port in ufw for the café's /24 only; the service refuses other networks too.
+- **SSH to one PC**: an admin (cafe.stations 3) picks their name and enters their staff PIN; KungOS
+  checks it. While the café's own SSH switch is on, single PCs cannot be switched.
+- The window asks the service over `/run/lanarchyx-hub/panel.sock`. The token stays with the service.
 
 ## LAN cache on the hub
 

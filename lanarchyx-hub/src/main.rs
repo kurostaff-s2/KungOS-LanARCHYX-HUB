@@ -13,6 +13,8 @@
 //!   lanarchyx-hub status                                  last state, from the running service
 //!   lanarchyx-hub wake <MAC>                              send one Turn on by hand
 //!   lanarchyx-hub report                                  print the report without sending it
+//!   lanarchyx-hub network                                 (root) check the café network once
+//!   lanarchyx-hub speedtest                               internet speed from here
 
 mod api;
 mod cache;
@@ -21,6 +23,11 @@ mod dns;
 mod failsafe;
 mod health;
 mod install;
+mod lantest;
+mod netwatch;
+mod panel;
+mod rawnet;
+mod speed;
 mod status;
 
 use lanarchyx_common::wol;
@@ -50,6 +57,8 @@ fn usage() -> &'static str {
      \x20 lanarchyx-hub status\n\
      \x20 sudo lanarchyx-hub report\n\
      \x20 lanarchyx-hub wake <MAC>\n\
+     \x20 sudo lanarchyx-hub network\n\
+     \x20 lanarchyx-hub speedtest\n\
      \x20 lanarchyx-hub run [--config PATH]\n\
      \x20 lanarchyx-hub --version"
 }
@@ -80,6 +89,8 @@ fn main() -> ExitCode {
         Some("run") => run(&config_path),
         Some("status") => status::print(),
         Some("report") => print_report(&config_path),
+        Some("network") => netwatch::print_once(),
+        Some("speedtest") => speed::print(),
         Some("wake") => match args.get(1) {
             Some(mac) => health_wake(mac),
             None => Err("wake needs a MAC address".into()),
@@ -129,6 +140,9 @@ fn run(config_path: &str) -> Result<(), String> {
     let mut next_report = Instant::now();
     let mut last_summary = String::new();
     let mut last_report_error = String::new();
+    let watch = netwatch::Watch::start();
+    lantest::start();
+    panel::start(api.clone(), watch.clone());
 
     log(format!("started {VERSION}, server {}", cfg.api_base));
 
@@ -139,14 +153,23 @@ fn run(config_path: &str) -> Result<(), String> {
         if let Some(line) = guard.tick(&cfg, addresses.problem.as_deref()) {
             log(line);
         }
-        if Instant::now() >= next_report {
+        let asked = watch.take_report_now();
+        let network = watch.network();
+        if network != st.network {
+            for line in netwatch::changes(&st.network.issues, &network.issues) {
+                log(line);
+            }
+            st.network = network;
+            st.save();
+        }
+        if asked || Instant::now() >= next_report {
             next_report = Instant::now() + report_every;
             let outcome = match health::report(&cfg, &mut sizer, &guard.note) {
                 Err(e) => Err(format!("hub report not built: {e}")),
-                Ok(r) => match api.hub_report(&r) {
-                    Ok(a) => Ok((r, a)),
-                    Err(e) => Err(format!("hub report failed: {e}")),
-                },
+                Ok(mut r) => {
+                    r["network"] = serde_json::to_value(&st.network).unwrap_or_default();
+                    api.hub_report(&r).map(|a| (r, a)).map_err(|e| format!("hub report failed: {e}"))
+                }
             };
             match outcome {
                 Ok((report, answer)) => {
@@ -159,6 +182,7 @@ fn run(config_path: &str) -> Result<(), String> {
                         last_summary = summary;
                     }
                     last_report_error.clear();
+                    watch.set_pcs(&answer.pcs);
                     st.reported(report, answer);
                 }
                 Err(msg) => {
@@ -212,6 +236,11 @@ fn run(config_path: &str) -> Result<(), String> {
 }
 
 fn summary(a: &api::HubAnswer) -> String {
+    let picked = a.pcs.iter().filter(|p| p.ssh_wanted == Some(true)).count();
+    if !a.ssh_access_on && picked > 0 {
+        let on = a.pcs.iter().filter(|p| p.ssh_wanted == Some(true) && p.state == "on").count();
+        return format!("SSH access on for {picked} picked PC{}, {on} hold the key", if picked == 1 { "" } else { "s" });
+    }
     if !a.ssh_access_on {
         return "SSH access off".into();
     }
@@ -233,5 +262,8 @@ mod tests {
             api::HubPc { state: "off".into(), ..Default::default() },
         ];
         assert_eq!(summary(&a), "SSH access on, 1 of 2 PCs hold the key");
+        a.ssh_access_on = false;
+        a.pcs[0].ssh_wanted = Some(true);
+        assert_eq!(summary(&a), "SSH access on for 1 picked PC, 1 hold the key");
     }
 }

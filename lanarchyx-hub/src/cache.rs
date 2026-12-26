@@ -49,7 +49,7 @@ fn router_from(table: &str) -> Option<Ipv4Addr> {
         .map(|(_, ip)| ip)
 }
 
-fn router() -> Option<Ipv4Addr> {
+pub fn router() -> Option<Ipv4Addr> {
     router_from(&fs::read_to_string("/proc/net/route").ok()?)
 }
 

@@ -3,13 +3,15 @@
 //!   lanarchyx-panel [--status PATH]
 //!
 //! Reads the hub service's status file (default /run/lanarchyx-hub/status.json) every two
-//! seconds and sends Turn on (Wake-on-LAN) to a café PC from the counter. Needs no root.
+//! seconds and sends Power on (Wake-on-LAN) to a café PC from the counter. Tests and SSH to one
+//! PC go through the hub service (its panel.sock). Needs no root.
 
 mod app;
 mod view;
 
-use lanarchyx_common::{status::STATUS_PATH, wol};
-use std::path::PathBuf;
+use lanarchyx_common::{panel, status::STATUS_PATH, wol};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 fn main() -> eframe::Result {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -32,7 +34,7 @@ fn main() -> eframe::Result {
         viewport: eframe::egui::ViewportBuilder::default()
             .with_title("LanARCHYX Hub")
             .with_app_id("lanarchyx-panel")
-            .with_inner_size([1100.0, 760.0])
+            .with_inner_size([1180.0, 900.0])
             .with_min_inner_size([760.0, 480.0]),
         ..Default::default()
     };
@@ -41,7 +43,11 @@ fn main() -> eframe::Result {
         options,
         Box::new(move |cc| {
             app::apply_look(&cc.egui_ctx);
-            Ok(Box::new(app::PanelApp::new(status_path, Box::new(wol::send))))
+            Ok(Box::new(app::PanelApp::new(
+                status_path,
+                Box::new(wol::send),
+                Arc::new(|what| panel::ask(Path::new(panel::SOCKET_PATH), &what)),
+            )))
         }),
     )
 }

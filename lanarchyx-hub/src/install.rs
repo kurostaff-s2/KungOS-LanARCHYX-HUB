@@ -138,6 +138,7 @@ pub fn install(args: InstallArgs) -> Result<(), String> {
         println!("Stopped and removed the Python wake helper (the hub key stays).");
     }
 
+    open_test_port();
     fs::write(UNIT_PATH, unit_text()).map_err(|e| format!("{UNIT_PATH}: {e}"))?;
     systemctl(&["daemon-reload"], true)?;
     systemctl(&["enable", UNIT_NAME], true)?;
@@ -154,6 +155,31 @@ pub fn install(args: InstallArgs) -> Result<(), String> {
         println!("LAN cache: not set up. With the cache drive mounted at {}: sudo lanarchyx-hub cache setup", cfg.cache_mount);
     }
     Ok(())
+}
+
+/// PCs test their cable against the hub on this port. Only the café network is let in, and only
+/// when this box uses ufw; the service refuses other networks itself as well.
+fn open_test_port() {
+    let active = Command::new("ufw").arg("status").output()
+        .is_ok_and(|o| String::from_utf8_lossy(&o.stdout).contains("Status: active"));
+    let Some(net) = crate::health::lan_ip().ok().and_then(|ip| cafe_net(&ip)) else { return };
+    if !active {
+        return;
+    }
+    let port = crate::lantest::PORT.to_string();
+    let ok = Command::new("ufw")
+        .args(["allow", "proto", "tcp", "from", &net, "to", "any", "port", &port, "comment", "KungOS PC cable test"])
+        .status()
+        .is_ok_and(|s| s.success());
+    if !ok {
+        println!("Could not open port {port} for {net}: PCs cannot test their cable to the hub.");
+    }
+}
+
+fn cafe_net(ip: &str) -> Option<String> {
+    let ip: std::net::Ipv4Addr = ip.parse().ok()?;
+    let [a, b, c, _] = ip.octets();
+    ip.is_private().then(|| format!("{a}.{b}.{c}.0/24"))
 }
 
 pub fn fingerprint(key: &str) -> Option<String> {
@@ -183,6 +209,12 @@ pub fn uninstall(keep_key: bool) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn only_a_private_network_is_let_in() {
+        assert_eq!(super::cafe_net("192.168.2.138").as_deref(), Some("192.168.2.0/24"));
+        assert_eq!(super::cafe_net("100.106.251.47"), None);
+    }
+
     #[test]
     fn unit_runs_the_installed_binary_with_a_runtime_dir() {
         let u = super::unit_text();

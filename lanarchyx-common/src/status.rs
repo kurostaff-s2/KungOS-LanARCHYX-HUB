@@ -23,6 +23,13 @@ pub struct HubPc {
     pub online: Option<bool>,
     /// The PC against the SSH access switch: on, off, sending, failed, old_key, still_on.
     pub state: String,
+    /// SSH from the hub is switched on for this PC (or the café). Servers before 2026-12-26 leave
+    /// this and the fields below out.
+    pub ssh_wanted: Option<bool>,
+    pub error: String,
+    /// Two of its network ports are on the café network.
+    pub two_lan_ports: bool,
+    pub agent_version: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
@@ -53,6 +60,7 @@ pub struct Status {
     pub report: Option<Value>,
     pub report_at: Option<u64>,
     pub wakes: Vec<Wake>,
+    pub network: crate::net::Network,
 }
 
 pub fn now() -> u64 {
