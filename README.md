@@ -57,7 +57,7 @@ Other commands: `lanarchyx-hub status` (last state of the running service),
 
 ## Updates (0.6.0)
 
-A hub installs new versions itself; 0.5.0 and older need `install` by hand once more.
+A hub installs new versions itself (0.6.1 was the first); 0.5.0 and older need `install` by hand once more.
 
 1. Raise the version in `Cargo.toml`, commit, push to `main`.
 2. On the dev VM: `packaging/release.py`. It tests, builds, signs one package and uploads it to KungOS as a test build.
